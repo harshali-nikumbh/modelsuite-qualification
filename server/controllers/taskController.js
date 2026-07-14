@@ -1,4 +1,5 @@
 ﻿const Task = require('../models/Task');
+const Submission = require('../models/Submission');
 
 // @desc  Get all tasks
 // @route GET /api/tasks
@@ -18,15 +19,36 @@ const getAllTasks = async (req, res) => {
 
 // @desc  Get single task
 // @route GET /api/tasks/:id
-// @access Admin
+// @access Admin / Talent
 const getTaskById = async (req, res) => {
   try {
-    // — will throw a CastError from Mongoose instead of a clean 400
     const task = await Task.findById(req.params.id)
-      .populate('assignedTo', 'name email')
-      .populate('createdBy', 'name');
+      .populate("assignedTo", "name email")
+      .populate("createdBy", "name");
 
-    if (!task) return res.status(404).json({ message: 'Task not found' });
+    if (!task) {
+      return res.status(404).json({ message: "Task not found" });
+    }
+
+    // Admin can access everything
+    if (req.user.role === "Admin") {
+      return res.json(task);
+    }
+
+    // Talent can only access:
+    // 1. Open tasks
+    // 2. Tasks assigned to themselves
+    const isOpenTask = task.status === "Open";
+
+    const isAssignedToUser =
+      task.assignedTo &&
+      task.assignedTo._id.toString() === req.user._id.toString();
+
+    if (!isOpenTask && !isAssignedToUser) {
+      return res.status(403).json({
+        message: "You are not authorized to view this task",
+      });
+    }
 
     res.json(task);
   } catch (error) {
@@ -64,13 +86,26 @@ const updateTask = async (req, res) => {
     const task = await Task.findById(req.params.id);
     if (!task) return res.status(404).json({ message: 'Task not found' });
     // including internal fields like createdBy or __v
-    const updated = await Task.findByIdAndUpdate(
-      req.params.id,
-      { ...req.body },
-      { new: true }
-    ).populate('assignedTo', 'name email');
+    const {
+  title,
+  description,
+  status,
+  assignedTo,
+  dueDate,
+} = req.body;
 
-    res.json(updated);
+task.title = title ?? task.title;
+task.description = description ?? task.description;
+task.status = status ?? task.status;
+task.assignedTo = assignedTo ?? task.assignedTo;
+task.dueDate = dueDate ?? task.dueDate;
+
+await task.save();
+
+const updated = await Task.findById(task._id)
+  .populate('assignedTo', 'name email');
+
+res.json(updated);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -82,11 +117,21 @@ const updateTask = async (req, res) => {
 const deleteTask = async (req, res) => {
   try {
     const task = await Task.findById(req.params.id);
-    if (!task) return res.status(404).json({ message: 'Task not found' });
-    // — orphaned Submission documents remain in DB after task deletion
-    await Task.findByIdAndDelete(req.params.id);
 
-    res.json({ message: 'Task deleted' });
+    if (!task) {
+      return res.status(404).json({ message: 'Task not found' });
+    }
+
+    // Delete all submissions associated with this task
+    await Submission.deleteMany({ task: task._id });
+
+    // Delete the task
+    await Task.findByIdAndDelete(task._id);
+
+    res.json({
+      message: 'Task and associated submissions deleted successfully'
+    });
+
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

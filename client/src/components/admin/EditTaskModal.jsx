@@ -1,4 +1,5 @@
 ﻿import { useState } from 'react';
+import { toast } from 'react-toastify';
 import { updateTask, fetchTalents } from '../../api/tasks';
 
 const STATUS_OPTIONS = ['Open', 'Claimed', 'Submitted', 'Approved', 'Rejected'];
@@ -26,9 +27,14 @@ const EditTaskModal = ({ task, onClose, onUpdated }) => {
     try {
       const { data } = await updateTask(task._id, { ...form, assignedTo: form.assignedTo || null });
       onUpdated(data);
+      if (data.assignedTo) {
+  toast.success("Task assignment updated");
+} else {
+  toast.success("Task updated successfully");
+}
       onClose();
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to update task');
+      toast.error(err.response?.data?.message || 'Failed to update task');
     }
   };
 

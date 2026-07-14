@@ -4,6 +4,7 @@ import TasksTable from '../../components/admin/TasksTable';
 import CreateTaskModal from '../../components/admin/CreateTaskModal';
 import EditTaskModal from '../../components/admin/EditTaskModal';
 import { fetchAllTasks } from '../../api/tasks';
+import { toast } from 'react-toastify';
 
 /* ── Search icon ── */
 const IconSearch = () => (
@@ -21,20 +22,25 @@ const IconPlus = () => (
 );
 
 const AdminDashboard = () => {
-  const [tasks, setTasks]           = useState([]);
+  const [tasks, setTasks] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
-  const [editTask, setEditTask]     = useState(null);
-  const [search, setSearch]         = useState('');
+  const [editTask, setEditTask] = useState(null);
+  const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
 
   const loadTasks = async () => {
-    try {
-      const { data } = await fetchAllTasks();
-      setTasks(data);
-    } catch {
-      alert('Failed to load tasks');
-    }
-  };
+  setLoading(true);
+
+  try {
+    const { data } = await fetchAllTasks();
+    setTasks(data);
+  } catch {
+    toast.error('Failed to load tasks');
+  } finally {
+    setLoading(false);
+  }
+};
 
   // eslint-disable-next-line
   useEffect(() => { loadTasks(); }, []);
@@ -105,6 +111,11 @@ const AdminDashboard = () => {
         </div>
 
         {/* Tasks table */}
+        {loading ? (
+  <div className="text-center py-10 text-gray-400">
+    Loading tasks...
+  </div>
+) : (
         <div className="tasks-container page-section">
           {/* Table toolbar */}
           <div className="table-header-bar">
@@ -156,8 +167,14 @@ const AdminDashboard = () => {
             </div>
           </div>
 
-          <TasksTable tasks={filteredTasks} onEdit={setEditTask} onRefresh={loadTasks} />
+          <TasksTable
+  tasks={filteredTasks}
+  onEdit={setEditTask}
+  onRefresh={loadTasks}
+/>
+
         </div>
+        )}
       </main>
 
       {showCreate && (

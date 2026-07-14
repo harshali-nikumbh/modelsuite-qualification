@@ -1,5 +1,6 @@
-﻿import { useState } from 'react';
+﻿import { useState, useEffect } from 'react';
 import { createTask, fetchTalents } from '../../api/tasks';
+import { toast } from 'react-toastify';
 
 const STATUS_OPTIONS = ['Open', 'Claimed', 'Submitted', 'Approved', 'Rejected'];
 
@@ -9,25 +10,37 @@ const labelCls  = 'text-[11px] font-semibold uppercase tracking-[0.5px] text-tex
 const CreateTaskModal = ({ onClose, onCreated }) => {
   const [form, setForm] = useState({ title: '', description: '', status: 'Open', assignedTo: '', dueDate: '' });
   const [talents, setTalents] = useState([]);
-  const [loadingTalents, setLoadingTalents] = useState(false);
-  useState(() => {
-    setLoadingTalents(true);
-    fetchTalents()
-      .then(({ data }) => setTalents(data))
-      .catch(() => alert('Failed to load talents'))
-      .finally(() => setLoadingTalents(false));
-  }, []);
+  const [loadingTalents, setLoadingTalents] = useState(true);
+useEffect(() => {
+  
+
+  fetchTalents()
+    .then(({ data }) => setTalents(data))
+    .catch(() => toast.error('Failed to load talents'))
+    .finally(() => setLoadingTalents(false));
+}, []);
 
   const handleChange = (e) => setForm((p) => ({ ...p, [e.target.name]: e.target.value }));
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
-      const { data } = await createTask({ ...form, assignedTo: form.assignedTo || undefined });
-      onCreated(data);
-      onClose();
+      const { data } = await createTask({
+  ...form,
+  assignedTo: form.assignedTo || undefined,
+});
+
+onCreated(data);
+
+if (data.assignedTo) {
+  toast.success("Task assigned successfully");
+} else {
+  toast.success("Task created successfully");
+}
+
+onClose();
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to create task');
+      toast.error(err.response?.data?.message || 'Failed to create task');
     }
   };
 
